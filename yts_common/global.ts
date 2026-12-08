@@ -24,7 +24,6 @@ declare const global: unknown;
 export function getGlobal(): any {
   if (typeof global !== 'undefined') {
     return global;
-  } else {
-    return window;
   }
+  return window;
 }
