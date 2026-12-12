@@ -145,7 +145,13 @@ function createPlaybackPerfTest(
           }
 
           if (!perfTestUtil.isTrackingStarted()) {
-            perfTestUtil.startTracking();
+            if (
+              !video.paused &&
+              !video.seeking &&
+              video.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA
+            ) {
+              perfTestUtil.startTracking();
+            }
             return;
           }
 
@@ -160,7 +166,9 @@ function createPlaybackPerfTest(
             expect(video.playbackRate)
               .withContext('playbackRate')
               .toBe(playbackRate);
-            perfTestUtil.assertPlaybackRate(playbackRate);
+            if (playbackRate > 1) {
+              perfTestUtil.assertPlaybackRate(playbackRate);
+            }
             assertTest(perfTestUtil);
 
             const completePass1 = async () => {

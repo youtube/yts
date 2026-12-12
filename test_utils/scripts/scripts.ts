@@ -138,7 +138,7 @@ export function useUtilScripts() {
     }
 
     yts.prepareForReload();
-    // TODO(dneu): ensure this works when Cobalt is closed completely
+    // TODO: ensure this works when Cobalt is closed completely
     return new Promise<string[]>((resolve) => {
       lastResolver = resolve;
       addVisibilityListeners((e: Event) => {

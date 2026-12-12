@@ -101,6 +101,35 @@ describe('url_utils', () => {
               /is an absolute URL but is not trusted/,
           );
     });
+
+    it('throws error for trusted URL with parent directory traversal', () => {
+      const input =
+          'https://storage.googleapis.com/staging.ytlr-cert.appspot.com/../attacker-bucket/test.js';
+      expect(() => toTrustedResourceUrl(input))
+          .toThrowError(
+              /contains disallowed dot path segments/,
+          );
+    });
+
+    it('throws error for trusted URL with encoded dot segments', () => {
+      const input =
+          'https://storage.googleapis.com/staging.ytlr-cert.appspot.com/%2e%2e/attacker-bucket/test.js';
+      expect(() => toTrustedResourceUrl(input))
+          .toThrowError(
+              /contains disallowed dot path segments/,
+          );
+    });
+
+    it('throws error for relative URL with dot segments', () => {
+      expect(() => toTrustedResourceUrl('../test.js'))
+          .toThrowError(
+              /contains disallowed dot path segments/,
+          );
+      expect(() => toTrustedResourceUrl('./test.js'))
+          .toThrowError(
+              /contains disallowed dot path segments/,
+          );
+    });
   });
 
   describe('getUrlParameters', () => {

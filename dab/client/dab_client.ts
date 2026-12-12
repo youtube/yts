@@ -156,7 +156,7 @@ export class DabClient {
     // RDK doesn't support encoded parameters, so we introduce this env var
     // to work around the issue for now. When YTS_ENCODE_DAB = false, yts
     // doesn't encode DAB launch parameters.
-    //TODO(dneu): fix workaround for parameter encoding after RDK bug is fixed
+    //TODO: fix workaround for parameter encoding after RDK bug is fixed
     const encodeDabEnvVar = 'YTS_ENCODE_DAB';
     const encodeDab =
       (process.env[encodeDabEnvVar] ?? '').toLowerCase() !== 'false';

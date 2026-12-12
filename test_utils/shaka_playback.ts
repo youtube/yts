@@ -20,6 +20,10 @@
  * YouTube CENC DRM streams on the YTS test page.
  */
 
+import 'yts';
+
+import {Uri} from 'google3/third_party/javascript/closure/uri/uri';
+import * as globalUtils from 'google3/third_party/javascript/yts/yts_common/global';
 import {
   DrmInfo,
   Player,
@@ -42,6 +46,7 @@ const CR_BYTE = 0x0d;
 const LF_BYTE = 0x0a;
 const SD_MAX_HEIGHT = 576;
 const DEFAULT_STARTUP_TIMEOUT_MS = 30_000;
+const SCHEME_OR_PROTOCOL_RELATIVE_PREFIX = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 
 const KEY_SYSTEMS_BY_YOUTUBE_TYPE: ReadonlyMap<string, readonly string[]> =
   new Map([
@@ -74,8 +79,10 @@ let activePlayer: Player | null = null;
  * fires.
  *
  * Supports both clear streams and YouTube's custom `yt:SystemURL` CENC scheme
- * with `GLS/1.x` license responses. Cleans up the player and video element
- * before rejecting if startup or license acquisition fails.
+ * with `GLS/1.x` license responses. Resolves relative `manifestUri` values via
+ * `yts.resourceUrl()` against the page origin so Shaka v2.0 receives an
+ * explicit scheme and host. Cleans up the player and video element before
+ * rejecting if startup or license acquisition fails.
  */
 export async function startShakaPlayback(
   manifestUri: string,
@@ -95,9 +102,10 @@ export async function startShakaPlayback(
   const startupTimeoutMs =
     options.startupTimeoutMs ?? DEFAULT_STARTUP_TIMEOUT_MS;
   try {
+    const resolvedManifestUri = resolveManifestUri(manifestUri);
     await initializeAndStartPlayback({
       video,
-      manifestUri,
+      manifestUri: resolvedManifestUri,
       createPlayer,
       startupTimeoutMs,
     });
@@ -440,4 +448,28 @@ function extractNestedErrorMessage(error: object): string {
     }
   }
   return '';
+}
+
+/**
+ * Resolves relative manifest paths into full URIs with scheme and host for
+ * Shaka Player v2.0.
+ *
+ * Relative YTS asset paths (such as `/test_modules/rguided/assets/foo.mpd`)
+ * are first mapped through `yts.resourceUrl()` so `--workspace` runs use the
+ * `staging.ytlr-cert.appspot.com` workspace root while local `tvh test` and
+ * deployed App Engine runs resolve against the current page origin. Explicit
+ * scheme URIs (including non-hierarchical `blob:` URIs) are returned verbatim.
+ */
+function resolveManifestUri(manifestUri: string): string {
+  const targetUri = SCHEME_OR_PROTOCOL_RELATIVE_PREFIX.test(manifestUri)
+    ? manifestUri
+    : yts.resourceUrl(manifestUri);
+  if (
+    SCHEME_OR_PROTOCOL_RELATIVE_PREFIX.test(targetUri) &&
+    !targetUri.startsWith('//')
+  ) {
+    return targetUri;
+  }
+  const baseHref = String(globalUtils.getGlobal().location?.href ?? '');
+  return Uri.resolve(baseHref, targetUri).toString();
 }

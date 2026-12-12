@@ -20,7 +20,7 @@
  * infra layer for the MQTT DAB connection.
  */
 
-import {AsyncMqttClient, connect, IClientOptions, Packet} from 'async-mqtt'; // from //third_party/javascript/node_modules/async_mqtt:typings
+import {connect, IClientOptions, MqttClient as RawMqttClient, Packet} from 'mqtt'; // from //third_party/javascript/node_modules/mqtt:typings
 import {EventEmitter2, ListenerFn} from 'eventemitter2'; // from //third_party/javascript/node_modules/eventemitter2:typings
 import {Buffer} from 'node:buffer'; // from //third_party/javascript/typings/node
 import {v4 as uuidv4} from 'uuid'; // from //third_party/javascript/typings/uuid
@@ -37,7 +37,7 @@ export interface MqttClientOptions extends IClientOptions {
  * MQTT wrapper class.
  */
 export class MqttClient {
-  client: AsyncMqttClient;
+  client: RawMqttClient;
   emitter: EventEmitter2;
   subscriptions: Subscriber[];
   initialized: boolean;
@@ -56,8 +56,10 @@ export class MqttClient {
     reconnectPeriod: MqttClient.CONNECTION_RETRY_INTERVAL,
     resubscribe: true,
   };
+  /** Connects to an MQTT broker. */
+  static connect = connect;
 
-  constructor(mqttClient: AsyncMqttClient) {
+  constructor(mqttClient: RawMqttClient) {
     this.emitter = new EventEmitter2({
       wildcard: true,
       delimiter: '/',
@@ -140,7 +142,7 @@ export class MqttClient {
         ...(parsedUrl.port ? {port: Number(parsedUrl.port)} : {}),
         ...options,
       };
-      const mqttClient = connect(connectOptions);
+      const mqttClient = MqttClient.connect(connectOptions);
       const timeout = setTimeout(() => {
         mqttClient.end();
         reject(
@@ -221,7 +223,7 @@ export class MqttClient {
   async publish(topic: string, pkt: object, options = {}) {
     const defaultOptions = {qos: 2, retain: false};
     options = Object.assign(defaultOptions, options);
-    await this.client.publish(topic, JSON.stringify(pkt), options);
+    await this.client.publishAsync(topic, JSON.stringify(pkt), options);
   }
 
   /**
@@ -246,7 +248,7 @@ export class MqttClient {
   async subscribe(topic: string, listener: ListenerFn): Promise<Subscriber> {
     const event = topic.replace(/#/g, '**').replace(/\+/g, '*');
     this.emitter.on(event, listener);
-    await this.client.subscribe(topic);
+    await this.client.subscribeAsync(topic);
     const subscription: Subscriber = {
       topic,
       alive: true,
@@ -254,7 +256,7 @@ export class MqttClient {
         subscription.alive = false;
         this.emitter.removeListener(event, listener);
         if (this.emitter.listeners(event).length === 0) {
-          await this.client.unsubscribe(topic);
+          await this.client.unsubscribeAsync(topic);
         }
       },
     };
@@ -273,7 +275,7 @@ export class MqttClient {
     try {
       for (const subscription of this.subscriptions) {
         if (topics.has(subscription.topic)) {
-          await this.client.unsubscribe(subscription.topic);
+          await this.client.unsubscribeAsync(subscription.topic);
           await subscription.end();
           // No need to explicitly filter, we'll update later
         }
@@ -604,7 +606,7 @@ export class MqttClient {
         sub.end();
       }),
     );
-    await this.client.end(force);
+    await this.client.endAsync(force);
   }
 
   /**

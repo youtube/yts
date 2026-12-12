@@ -47,7 +47,7 @@ export declare interface DevConfig {
   /**
    * RDK doesn't support encoded parameters, so we introduce this setting to
    * work around the issue for now. When set to false, yts doesn't encode DAB
-   * TODO(dneu): fix workaround for parameter encoding after RDK bug is fixed
+   * TODO: fix workaround for parameter encoding after RDK bug is fixed
    */
   encodeDab?: boolean;
 
@@ -67,6 +67,11 @@ export declare interface DevConfig {
    * Default URL for the web agent when no explicit agent URL is provided.
    */
   defaultAgentUrl?: string;
+
+  /**
+   * When enabled, forces remote cluster client connections to use gRPC.
+   */
+  useGrpcForRemoteClient?: boolean;
 }
 /**
  * Lab configuration.
@@ -282,12 +287,13 @@ function getDefaultConfig(): Config {
       enableDeviceDiagnostics: false,
       logRegexFilters: [],
       defaultAgentUrl: undefined,
+      useGrpcForRemoteClient: false,
     },
 
     throttleReportingMs: 1000,
     resultRetentionMs: 60_000,
-    reconnectBackoffMs: [2_000, 10_000, 20_000, 30_000, 60_000],
-    healthCheckIntervalMs: 60_000,
+    reconnectBackoffMs: [1_000, 10_000, 20_000, 30_000, 60_000],
+    healthCheckIntervalMs: 0,
     dedupeDevices: true,
     launchAttempts: 4,
   };

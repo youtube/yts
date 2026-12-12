@@ -24,10 +24,28 @@ import {deviceUnderTest} from 'google3/third_party/javascript/yts/test_context';
 import {sleep} from 'google3/third_party/javascript/yts/yts_common';
 
 /**
- * Delay before stopping Chrobalt so its 1s DomStorage commit timer can flush
- * localStorage changes to disk before SIGKILL.
+ * Fallback host-side delay when `exitCobalt(true)` could not observe a hide
+ * transition (e.g., already hidden, `USER_ON_EXIT_STRATEGY_NO_EXIT`, or an
+ * `h5vcc.system.exit()` error) so persistent storage flushes can complete
+ * before `Device.stop()` kills the process.
  */
 const CHROBALT_DOM_STORAGE_FLUSH_DELAY_MS = 1500;
+
+/**
+ * Brief host-side settle after `h5vcc.system.exit()` hides Chrobalt (which
+ * occurs after cookies finish flushing) so fire-and-forget
+ * `StoragePartition::Flush()` (`localStorage`) LevelDB commits finish before
+ * `Device.stop()` sends `SIGKILL`.
+ */
+const CHROBALT_POST_EXIT_FLUSH_SETTLE_MS = 200;
+
+/**
+ * Minimum total window from invoking `exitCobalt(true)` before `Device.stop()`
+ * kills Chrobalt. When no cookies have uncommitted changes,
+ * `FlushCookieStore()` and conceal can finish in <100ms while fire-and-forget
+ * `localStorage` LevelDB commits are still writing on the background sequence.
+ */
+const CHROBALT_MIN_LOCAL_STORAGE_FLUSH_MS = 500;
 
 /**
  * Maximum time to wait for the on-device `exitCobalt` script before treating
@@ -126,10 +144,25 @@ export async function exitCobalt(device?: Device): Promise<void> {
     if (!script?.isConnected()) {
       return;
     }
+    const exitStartMs = Date.now();
     const invokeResult = await invokeExitCobaltWithTimeout(script);
-    if (invokeResult.timedOut || invokeResult.isChrobalt) {
-      const stopDevice =
-          targetDevice.deviceType === 'dial' ? dut : targetDevice;
+    const elapsedMs = Date.now() - exitStartMs;
+    const stopDevice =
+        targetDevice.deviceType === 'dial' ? dut : targetDevice;
+    // Platforms with USER_ON_EXIT_STRATEGY_CLOSE (SbSystemRequestStop) or
+    // aggressive OS backgrounding can close the WebSocket before the script RPC
+    // result reaches the host, resolving invokeIgnoringDisconnect to undefined
+    // (disconnected=true). On stop-capable devices (excluding DIAL and Remote),
+    // still wait the fallback flush delay and call stopDevice.stop().
+    const shouldStopOnDisconnect =
+        invokeResult.disconnected &&
+        stopDevice.deviceType !== 'dial' &&
+        stopDevice.deviceType !== 'remote';
+    if (
+        invokeResult.timedOut ||
+        invokeResult.isChrobalt ||
+        shouldStopOnDisconnect
+    ) {
       if (stopDevice.deviceType === 'dial') {
         // As an example, FireTV doesn't exit Cobalt process in response to DIAL
         // stop request.
@@ -138,7 +171,14 @@ export async function exitCobalt(device?: Device): Promise<void> {
         );
       }
       if (!invokeResult.timedOut) {
-        await sleep(CHROBALT_DOM_STORAGE_FLUSH_DELAY_MS);
+        await sleep(
+            invokeResult.waitedForHide
+                ? Math.max(
+                      CHROBALT_POST_EXIT_FLUSH_SETTLE_MS,
+                      CHROBALT_MIN_LOCAL_STORAGE_FLUSH_MS - elapsedMs,
+                  )
+                : CHROBALT_DOM_STORAGE_FLUSH_DELAY_MS,
+        );
       }
       await stopDevice.stop();
       if (invokeResult.timedOut) {
@@ -189,7 +229,35 @@ export async function suspendCobalt(device?: Device): Promise<void> {
 
 interface ExitCobaltInvokeResult {
   isChrobalt: boolean;
+  waitedForHide: boolean;
+  disconnected: boolean;
   timedOut: boolean;
+}
+
+function parseExitCobaltResult(result: unknown): ExitCobaltInvokeResult {
+  if (result === undefined) {
+    return {
+      isChrobalt: false,
+      waitedForHide: false,
+      disconnected: true,
+      timedOut: false,
+    };
+  }
+  if (typeof result === 'object' && result !== null) {
+    const typed = result as {isChrobalt?: unknown; waitedForHide?: unknown};
+    return {
+      isChrobalt: Boolean(typed.isChrobalt),
+      waitedForHide: Boolean(typed.waitedForHide),
+      disconnected: false,
+      timedOut: false,
+    };
+  }
+  return {
+    isChrobalt: Boolean(result),
+    waitedForHide: false,
+    disconnected: false,
+    timedOut: false,
+  };
 }
 
 /**
@@ -206,15 +274,10 @@ async function invokeExitCobaltWithTimeout(
           'exitCobalt',
           /* migratedToDeviceStop = */ true,
       )
-      .then(
-          (result): ExitCobaltInvokeResult => ({
-            isChrobalt: Boolean(result),
-            timedOut: false,
-          }),
-      );
+      .then(parseExitCobaltResult);
   const timeoutPromise = new Promise<ExitCobaltInvokeResult>((resolve) => {
     timer = setTimeout(() => {
-      resolve({isChrobalt: false, timedOut: true});
+      resolve({isChrobalt: false, waitedForHide: false, disconnected: false, timedOut: true});
     }, EXIT_COBALT_SCRIPT_TIMEOUT_MS);
   });
   try {

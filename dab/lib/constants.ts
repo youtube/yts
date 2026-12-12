@@ -32,6 +32,8 @@ export enum DabTopics {
   APPLICATIONS_EXIT = 'applications/exit',
 
   SYSTEM_RESTART = 'system/restart',
+  SYSTEM_FACTORY_RESET = 'system/factory-reset',
+  SYSTEM_NETWORK_RESET = 'system/network-reset',
   SYSTEM_SETTINGS_LIST = 'system/settings/list',
   SYSTEM_SETTINGS_GET = 'system/settings/get',
   SYSTEM_SETTINGS_SET = 'system/settings/set',
@@ -71,7 +73,13 @@ export enum DabTopics {
   DAB_VERSION = 'version',
 
   INSTALL_APPLICATION = 'applications/install',
+  INSTALL_APPLICATION_FROM_APP_STORE = 'applications/install-from-app-store',
   UNINSTALL_APPLICATION = 'applications/uninstall',
+
+  CONTENT_OPEN = 'content/open',
+  CONTENT_SEARCH = 'content/search',
+  CONTENT_RECOMMENDATIONS = 'content/recommendations',
+  SYSTEM_SETUP_SKIP = 'system/setup/skip',
 }
 
 /** Topics specific to DAB bridge implementations. */
@@ -212,7 +220,13 @@ export const DAB_REQUEST_PARAMS = new Map<DabTopics, ParameterDefinition[]>([
       {name: 'textToSpeech', type: 'boolean'},
       {name: 'screenSaver', type: 'boolean'},
       {name: 'screenSaverMinTimeout', type: 'number'},
+      {name: 'screenSaverTimeout', type: 'number'},
       {name: 'personalizedAds', type: 'boolean'},
+      {name: 'identifierForAdvertising', type: 'string'},
+      {name: 'highContrastText', type: 'boolean'},
+      {name: 'brightness', type: 'number'},
+      {name: 'contrast', type: 'number'},
+      {name: 'timeZone', type: 'string'},
     ],
   ],
   [
@@ -266,7 +280,26 @@ export const DAB_REQUEST_PARAMS = new Map<DabTopics, ParameterDefinition[]>([
     [
       {name: 'appId', type: 'string', required: true},
       {name: 'url', type: 'string', required: true},
+      {name: 'format', type: 'string'},
       {name: 'timeout', type: 'number'},
+    ],
+  ],
+  [
+    DabTopics.INSTALL_APPLICATION_FROM_APP_STORE,
+    [
+      {name: 'appId', type: 'string'},
+      {name: 'appPackage', type: 'string'},
+      {name: 'appStoreId', type: 'string'},
+      {name: 'url', type: 'string'},
+      {name: 'timeout', type: 'number'},
+    ],
+  ],
+  [
+    DabTopics.CONTENT_OPEN,
+    [
+      {name: 'entryId', type: 'string'},
+      {name: 'contentId', type: 'string'},
+      {name: 'parameters', type: 'string', isArray: true},
     ],
   ],
   [

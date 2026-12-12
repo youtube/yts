@@ -67,6 +67,7 @@ export class BadRequestError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'BadRequestError';
+    Object.setPrototypeOf(this, BadRequestError.prototype);
   }
 }
 
@@ -268,14 +269,20 @@ function checkParameterType(
   type: string,
   isArray?: boolean,
 ) {
-  if (isArray) {
-    return (
-      Array.isArray(parameter) &&
-      parameter.every((item) => typeof item === type)
-    );
-  } else {
-    return typeof parameter === type;
+  return isArray
+    ? Array.isArray(parameter) &&
+        parameter.every((item) => isValueOfType(item, type))
+    : isValueOfType(parameter, type);
+}
+
+function isValueOfType(value: unknown, type: string): boolean {
+  if (type === 'object') {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
   }
+  if (type === 'number') {
+    return Number.isFinite(value);
+  }
+  return typeof value === type;
 }
 
 /** Interface for the return type of chunkLogs. */

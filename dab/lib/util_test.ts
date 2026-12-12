@@ -79,6 +79,11 @@ describe('Util', () => {
       status: 500,
       error: jasmine.stringContaining('Error: test error 2'),
     });
+
+    expect(util.handleError(new util.BadRequestError('bad input'))).toEqual({
+      status: 400,
+      error: 'bad input',
+    });
   });
 
   it('returns dab topic string', () => {
@@ -189,6 +194,19 @@ describe('Util', () => {
       isError = true;
     }
     expect(isError).toBeTrue();
+
+    // Null or array passed for an object parameter fails validation.
+    expect(() =>
+      util.validateRequest({'prop1': null}, [{name: 'prop1', type: 'object'}]),
+    ).toThrow();
+    expect(() =>
+      util.validateRequest({'prop1': []}, [{name: 'prop1', type: 'object'}]),
+    ).toThrow();
+
+    // NaN passed for a number parameter fails validation.
+    expect(() =>
+      util.validateRequest({'prop1': NaN}, [{name: 'prop1', type: 'number'}]),
+    ).toThrow();
   });
 
   it('calls function with timeout', async () => {

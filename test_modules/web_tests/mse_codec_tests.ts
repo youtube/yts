@@ -1927,31 +1927,31 @@ describe('MSE Codec Tests', () => {
   describe('MSE (Iamf)', () => {
     createIAMFPlaybackTest(
         '4FF527E0-842B-4DC8-8EB4-74B63F8D2636',
-        Iamf['IamfAnimationIamfOpus3oa48khz'], false);
+        Iamf['IamfAnimationIamfOpus3oa48khz']);
     createIAMFPlaybackTest(
         '184686E3-45DC-443F-8BF1-56802F8776EA',
-        Iamf['IamfAnimationIamfOpus3oaAndStereo48khz2mixpresentations'], false);
+        Iamf['IamfAnimationIamfOpus3oaAndStereo48khz2mixpresentations']);
     createIAMFPlaybackTest(
         '43397D7A-D0F1-454F-A696-66FA447416F8',
-        Iamf['IamfAnimationIamfOpus3oaAndStereo48khz'], false);
+        Iamf['IamfAnimationIamfOpus3oaAndStereo48khz']);
     createIAMFPlaybackTest(
         '25977A3B-99C7-4293-A846-949205CA497B',
-        Iamf['IamfAnimationIamfOpus5148khz'], false);
+        Iamf['IamfAnimationIamfOpus5148khz']);
     createIAMFPlaybackTest(
         '8E4E8E34-3665-4F1C-BDBD-B424EB55848E',
-        Iamf['IamfAnimationIamfOpusFoa48khz'], false);
+        Iamf['IamfAnimationIamfOpusFoa48khz']);
     createIAMFPlaybackTest(
         '669D654D-C580-4699-BC6B-E638DBB4E931',
-        Iamf['IamfAnimationIamfOpusFoaAndStereo48khz'], false);
+        Iamf['IamfAnimationIamfOpusFoaAndStereo48khz']);
     createIAMFPlaybackTest(
         'E94B4753-04DB-4CCE-9990-25A81E640E3D',
-        Iamf['IamfSpeechIamfOpus71448khz'], false);
+        Iamf['IamfSpeechIamfOpus71448khz']);
     createIAMFPlaybackTest(
         '45C2C9EE-C291-4575-B2A4-5906551DA8C2',
-        Iamf['IamfSpeechIamfOpusStereo48khz'], false);
+        Iamf['IamfSpeechIamfOpusStereo48khz']);
     createIAMFPlaybackTest(
         'F42AB0DB-116C-42BC-8CEC-36FD7DCB5649',
-        Iamf['IamfChannelTest71448khzOpusF'], false);
+        Iamf['IamfChannelTest71448khzOpusF']);
   });
 
   describe('MSE (AAC)', () => {

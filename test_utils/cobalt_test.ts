@@ -21,8 +21,8 @@
 
 import 'jasmine';
 
-import type {H5vcc, H5vccScreen} from 'google3/third_party/javascript/yts/yts_common/h5vcc';
-import {getScreenDiagonal, isAndroidTv, isCobalt26} from './cobalt';
+import {ExitStrategy, type H5vcc, type H5vccScreen} from 'google3/third_party/javascript/yts/yts_common/h5vcc';
+import {exitCobalt, getScreenDiagonal, isAndroidTv, isCobalt26, resetIsChrobaltCacheForTesting} from './cobalt';
 
 describe('isAndroidTv', () => {
 
@@ -135,5 +135,160 @@ describe('getScreenDiagonal', () => {
     await expectAsync(getScreenDiagonal()).toBeRejectedWithError(
       'Screen diagonal API returned an invalid value: NaN',
     );
+  });
+});
+
+describe('exitCobalt', () => {
+  const c25Ua =
+      'Mozilla/5.0 (ATV; 14.0) Cobalt/25.lts.20.1034877-gold (unlike Gecko) v8/8.8.278.17-jit gles Starboard/16, Google_ATV_sabrina_2020/STTL.241013.003 (Google, Chromecast)';
+  const c27Ua =
+      'Mozilla/5.0 (ATV; 14.0) Cobalt/27.lts.1.1040319-gold (unlike Gecko) v8/12.0.0-jit gles Starboard/18, Google_ATV_sabrina_2020/STTL.241013.003 (Google, Chromecast)';
+  const originalH5vcc = window.h5vcc;
+
+  function setUserAgent(ua: string) {
+    Object.defineProperty(window.navigator, 'userAgent', {
+      value: ua,
+      configurable: true,
+    });
+    resetIsChrobaltCacheForTesting();
+  }
+
+  function setVisibilityState(state: DocumentVisibilityState) {
+    Object.defineProperty(document, 'visibilityState', {
+      value: state,
+      configurable: true,
+    });
+  }
+
+  beforeEach(() => {
+    jasmine.clock().install();
+    spyOn(window, 'close');
+    spyOn(console, 'error');
+    setVisibilityState('visible');
+  });
+
+  afterEach(() => {
+    jasmine.clock().uninstall();
+    window.h5vcc = originalH5vcc;
+    delete (window.navigator as {userAgent?: string}).userAgent;
+    resetIsChrobaltCacheForTesting();
+    delete (document as {visibilityState?: DocumentVisibilityState})
+        .visibilityState;
+  });
+
+  it('calls window.close and returns false on Cobalt 25', async () => {
+    setUserAgent(c25Ua);
+
+    expect(exitCobalt()).toBeFalse();
+    expect(await exitCobalt(true)).toEqual({
+      isChrobalt: false,
+      waitedForHide: false,
+    });
+    expect(window.close).toHaveBeenCalledTimes(2);
+  });
+
+  it('logs migration error and calls h5vcc.system.exit when unmigrated', () => {
+    setUserAgent(c27Ua);
+    const exitSpy = jasmine.createSpy('exit');
+    window.h5vcc = {system: {exit: exitSpy}} as H5vcc;
+
+    expect(exitCobalt()).toBeTrue();
+    expect(console.error).toHaveBeenCalled();
+    expect(exitSpy).toHaveBeenCalledOnceWith();
+  });
+
+  for (const strategy of [
+    ExitStrategy.USER_ON_EXIT_STRATEGY_MINIMIZE,
+    ExitStrategy.USER_ON_EXIT_STRATEGY_CLOSE,
+  ]) {
+    it(`waits for hidden visibilityState on exit strategy ${strategy}`, async () => {
+      setUserAgent(c27Ua);
+      const exitSpy = jasmine.createSpy('exit');
+      window.h5vcc = {
+        system: {
+          exit: exitSpy,
+          userOnExitStrategy: strategy,
+        },
+      } as H5vcc;
+
+      const exitPromise = exitCobalt(true);
+
+      expect(exitSpy).toHaveBeenCalledOnceWith();
+      await expectAsync(exitPromise).toBePending();
+
+      setVisibilityState('hidden');
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(await exitPromise).toEqual({
+        isChrobalt: true,
+        waitedForHide: true,
+      });
+    });
+  }
+
+  it('resolves immediately with waitedForHide=false when already hidden or NO_EXIT', async () => {
+    setUserAgent(c27Ua);
+    const exitSpy = jasmine.createSpy('exit');
+    window.h5vcc = {
+      system: {
+        exit: exitSpy,
+        userOnExitStrategy: ExitStrategy.USER_ON_EXIT_STRATEGY_NO_EXIT,
+      },
+    } as H5vcc;
+
+    expect(await exitCobalt(true)).toEqual({
+      isChrobalt: true,
+      waitedForHide: false,
+    });
+    setVisibilityState('hidden');
+    window.h5vcc = {system: {exit: exitSpy}} as H5vcc;
+    expect(await exitCobalt(true)).toEqual({
+      isChrobalt: true,
+      waitedForHide: false,
+    });
+    expect(exitSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it('resolves with waitedForHide=false after conceal timeout if visibilitychange never fires', async () => {
+    setUserAgent(c27Ua);
+    window.h5vcc = {system: {exit: jasmine.createSpy('exit')}} as H5vcc;
+
+    const exitPromise = exitCobalt(true);
+
+    jasmine.clock().tick(2999);
+    await expectAsync(exitPromise).toBePending();
+
+    jasmine.clock().tick(1);
+    expect(await exitPromise).toEqual({
+      isChrobalt: true,
+      waitedForHide: false,
+    });
+  });
+
+  it('catches h5vcc.system.exit errors and resolves with waitedForHide=false', async () => {
+    setUserAgent(c27Ua);
+    const exitSpy = jasmine.createSpy('exit').and.throwError('exit failed');
+    window.h5vcc = {
+      system: {
+        exit: exitSpy,
+        userOnExitStrategy: ExitStrategy.USER_ON_EXIT_STRATEGY_MINIMIZE,
+      },
+    } as H5vcc;
+
+    expect(await exitCobalt(true)).toEqual({
+      isChrobalt: true,
+      waitedForHide: false,
+    });
+    expect(console.error).toHaveBeenCalled();
+
+    window.h5vcc = {
+      system: {
+        exit: exitSpy,
+        userOnExitStrategy: ExitStrategy.USER_ON_EXIT_STRATEGY_NO_EXIT,
+      },
+    } as H5vcc;
+    expect(await exitCobalt(true)).toEqual({
+      isChrobalt: true,
+      waitedForHide: false,
+    });
   });
 });

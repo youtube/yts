@@ -164,7 +164,13 @@ function buildTrustedUrl(
   const segments = pathOnly.split('/');
   for (const segment of segments) {
     if (!segment) continue;
-    result = appendPathSegment(result, decodeURIComponent(segment));
+    const decodedSegment = decodeURIComponent(segment);
+    if (decodedSegment === '.' || decodedSegment === '..') {
+      throw new Error(
+          `URL "${relativePath}" contains disallowed dot path segments.`,
+      );
+    }
+    result = appendPathSegment(result, decodedSegment);
   }
 
   if (query) {

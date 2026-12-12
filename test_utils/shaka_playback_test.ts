@@ -21,6 +21,7 @@
 
 import 'jasmine';
 
+import * as globalUtils from 'google3/third_party/javascript/yts/yts_common/global';
 import {
   DrmInfo,
   NetworkingEngine,
@@ -374,6 +375,160 @@ describe('shaka_playback', () => {
 
     expect(fakePlayer.destroyed).toBeTrue();
     expect(getVideoElement()).toBeNull();
+  });
+
+  describe('manifest URI resolution', () => {
+    interface GlobalYtsShim {
+      yts?: {resourceUrl: (relativePath: string) => string};
+    }
+
+    const fakeLocation = {
+      href: 'https://27-3.yts.devicecertification.youtube/agent/agent.html?test_module=rguided',
+    };
+    let hasOriginalYts = false;
+    let originalYts: GlobalYtsShim['yts'];
+    let resourceUrlSpy: jasmine.Spy<(relativePath: string) => string>;
+
+    beforeEach(() => {
+      fakeLocation.href =
+        'https://27-3.yts.devicecertification.youtube/agent/agent.html?test_module=rguided';
+      spyOn(globalUtils, 'getGlobal').and.returnValue({
+        location: fakeLocation,
+      });
+
+      const globalObj = globalThis as unknown as GlobalYtsShim;
+      hasOriginalYts = 'yts' in globalObj;
+      originalYts = globalObj.yts;
+      resourceUrlSpy = jasmine
+        .createSpy<(relativePath: string) => string>('resourceUrl')
+        .and.callFake((path: string) => (path.startsWith('/') ? path : `/${path}`));
+      globalObj.yts = {resourceUrl: resourceUrlSpy};
+    });
+
+    afterEach(() => {
+      const globalObj = globalThis as unknown as GlobalYtsShim;
+      if (hasOriginalYts) {
+        globalObj.yts = originalYts;
+      } else {
+        delete globalObj.yts;
+      }
+    });
+
+    it('resolves root-relative App Engine asset paths against page origin', async () => {
+      const fakePlayer = new FakePlayer();
+
+      await startShakaPlayback(
+        '/test_modules/rguided/assets/waymo_vp9_opus.mpd',
+        stubPlayerOptions(fakePlayer),
+      );
+
+      expect(resourceUrlSpy).toHaveBeenCalledWith(
+        '/test_modules/rguided/assets/waymo_vp9_opus.mpd',
+      );
+      expect(fakePlayer.loadedUri).toBe(
+        'https://27-3.yts.devicecertification.youtube/test_modules/rguided/assets/waymo_vp9_opus.mpd',
+      );
+    });
+
+    it('resolves root-relative paths against local StaticServer origin', async () => {
+      const fakePlayer = new FakePlayer();
+      fakeLocation.href = 'http://localhost:9876/agent.html';
+
+      await startShakaPlayback(
+        '/test_modules/rguided/assets/oops_cenc_pssh.mpd',
+        stubPlayerOptions(fakePlayer),
+      );
+
+      expect(resourceUrlSpy).toHaveBeenCalledWith(
+        '/test_modules/rguided/assets/oops_cenc_pssh.mpd',
+      );
+      expect(fakePlayer.loadedUri).toBe(
+        'http://localhost:9876/test_modules/rguided/assets/oops_cenc_pssh.mpd',
+      );
+    });
+
+    it('normalizes relative paths without a leading slash via yts.resourceUrl', async () => {
+      const fakePlayer = new FakePlayer();
+
+      await startShakaPlayback(
+        'test_modules/rguided/assets/waymo_vp9_opus.mpd?v=1',
+        stubPlayerOptions(fakePlayer),
+      );
+
+      expect(resourceUrlSpy).toHaveBeenCalledWith(
+        'test_modules/rguided/assets/waymo_vp9_opus.mpd?v=1',
+      );
+      expect(fakePlayer.loadedUri).toBe(
+        'https://27-3.yts.devicecertification.youtube/test_modules/rguided/assets/waymo_vp9_opus.mpd?v=1',
+      );
+    });
+
+    it('preserves staging bucket URLs returned by yts.resourceUrl', async () => {
+      const fakePlayer = new FakePlayer();
+      const stagedUrl =
+        'https://storage.googleapis.com/staging.ytlr-cert.appspot.com/ws/test_modules/rguided/assets/oops_cenc_pssh.mpd';
+      resourceUrlSpy.and.returnValue(stagedUrl);
+
+      await startShakaPlayback(
+        '/test_modules/rguided/assets/oops_cenc_pssh.mpd',
+        stubPlayerOptions(fakePlayer),
+      );
+
+      expect(resourceUrlSpy).toHaveBeenCalledWith(
+        '/test_modules/rguided/assets/oops_cenc_pssh.mpd',
+      );
+      expect(fakePlayer.loadedUri).toBe(stagedUrl);
+    });
+
+    it('resolves protocol-relative URLs returned by yts.resourceUrl', async () => {
+      const fakePlayer = new FakePlayer();
+      resourceUrlSpy.and.returnValue(
+        '//cdn.example.com/test_modules/rguided/assets/waymo_vp9_opus.mpd',
+      );
+
+      await startShakaPlayback(
+        '/test_modules/rguided/assets/waymo_vp9_opus.mpd',
+        stubPlayerOptions(fakePlayer),
+      );
+
+      expect(fakePlayer.loadedUri).toBe(
+        'https://cdn.example.com/test_modules/rguided/assets/waymo_vp9_opus.mpd',
+      );
+    });
+
+    it('preserves non-hierarchical explicit-scheme URIs such as blob URLs verbatim', async () => {
+      const fakePlayer = new FakePlayer();
+      const blobUri = 'blob:https://yts.devicecertification.youtube/1234-5678';
+
+      await startShakaPlayback(blobUri, stubPlayerOptions(fakePlayer));
+
+      expect(resourceUrlSpy).not.toHaveBeenCalled();
+      expect(fakePlayer.loadedUri).toBe(blobUri);
+    });
+
+    it('preserves explicit-scheme URLs case-insensitively without yts.resourceUrl', async () => {
+      const fakePlayer = new FakePlayer();
+      const manifestUri = 'HTTPS://example.com/oops_cenc_pssh.mpd';
+
+      await startShakaPlayback(manifestUri, stubPlayerOptions(fakePlayer));
+
+      expect(resourceUrlSpy).not.toHaveBeenCalled();
+      expect(fakePlayer.loadedUri).toBe(manifestUri);
+    });
+
+    it('resolves protocol-relative manifest URIs against page scheme', async () => {
+      const fakePlayer = new FakePlayer();
+
+      await startShakaPlayback(
+        '//storage.googleapis.com/bucket/stream.mpd',
+        stubPlayerOptions(fakePlayer),
+      );
+
+      expect(resourceUrlSpy).not.toHaveBeenCalled();
+      expect(fakePlayer.loadedUri).toBe(
+        'https://storage.googleapis.com/bucket/stream.mpd',
+      );
+    });
   });
 });
 

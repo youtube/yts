@@ -35,6 +35,7 @@ describe('exitCobalt', () => {
 
   beforeEach(() => {
     jasmine.clock().install();
+    jasmine.clock().mockDate();
     spyOn(console, 'log');
     spyOn(ytsCommon, 'sleep').and.resolveTo();
 
@@ -71,8 +72,11 @@ describe('exitCobalt', () => {
     expect(mockDevice.stop).not.toHaveBeenCalled();
   });
 
-  it('skips device.stop for legacy Cobalt (returns false)', async () => {
-    mockScript.invokeIgnoringDisconnect.and.resolveTo(false);
+  it('skips device.stop for legacy Cobalt (isChrobalt=false)', async () => {
+    mockScript.invokeIgnoringDisconnect.and.resolveTo({
+      isChrobalt: false,
+      waitedForHide: false,
+    });
 
     await exitCobalt();
 
@@ -84,12 +88,69 @@ describe('exitCobalt', () => {
     expect(mockScript.disconnect).not.toHaveBeenCalled();
   });
 
-  it('flushes storage and stops Chrobalt (returns true)', async () => {
-    mockScript.invokeIgnoringDisconnect.and.resolveTo(true);
+  it('uses 200ms settle when Chrobalt waited >=300ms for hide', async () => {
+    mockScript.invokeIgnoringDisconnect.and.callFake(async () => {
+      jasmine.clock().tick(350);
+      return {isChrobalt: true, waitedForHide: true};
+    });
+
+    await exitCobalt();
+
+    expect(ytsCommon.sleep).toHaveBeenCalledWith(200);
+    expect(ytsCommon.sleep).not.toHaveBeenCalledWith(1500);
+    expect(mockDevice.stop).toHaveBeenCalledOnceWith();
+    expect(mockScript.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('enforces a 500ms minimum total flush window when hide completes in <300ms', async () => {
+    mockScript.invokeIgnoringDisconnect.and.callFake(async () => {
+      jasmine.clock().tick(100);
+      return {isChrobalt: true, waitedForHide: true};
+    });
+
+    await exitCobalt();
+
+    expect(ytsCommon.sleep).toHaveBeenCalledWith(400);
+    expect(ytsCommon.sleep).not.toHaveBeenCalledWith(1500);
+    expect(mockDevice.stop).toHaveBeenCalledOnceWith();
+    expect(mockScript.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('waits 1500ms and stops non-DIAL device when WebSocket disconnects mid-RPC', async () => {
+    mockScript.invokeIgnoringDisconnect.and.resolveTo(undefined);
 
     await exitCobalt();
 
     expect(ytsCommon.sleep).toHaveBeenCalledWith(1500);
+    expect(mockDevice.stop).toHaveBeenCalledOnceWith();
+    expect(mockScript.disconnect).not.toHaveBeenCalled();
+  });
+
+  it('skips stop when WebSocket disconnects mid-RPC on DIAL or remote devices', async () => {
+    mockScript.invokeIgnoringDisconnect.and.resolveTo(undefined);
+    for (const deviceType of ['dial', 'remote'] as const) {
+      const specialDevice = jasmine.createSpyObj<Device>('Device', ['stop'], {
+        deviceType,
+        activeScript: mockScript,
+      });
+      (testContext.deviceUnderTest as jasmine.Spy).and.resolveTo(specialDevice);
+
+      await exitCobalt(specialDevice);
+
+      expect(specialDevice.stop).not.toHaveBeenCalled();
+    }
+  });
+
+  it('uses 1500ms fallback delay when Chrobalt did not wait for hide', async () => {
+    mockScript.invokeIgnoringDisconnect.and.resolveTo({
+      isChrobalt: true,
+      waitedForHide: false,
+    });
+
+    await exitCobalt();
+
+    expect(ytsCommon.sleep).toHaveBeenCalledWith(1500);
+    expect(ytsCommon.sleep).not.toHaveBeenCalledWith(200);
     expect(mockDevice.stop).toHaveBeenCalledOnceWith();
     expect(mockScript.disconnect).not.toHaveBeenCalled();
   });
@@ -106,6 +167,6 @@ describe('exitCobalt', () => {
 
     expect(mockDevice.stop).toHaveBeenCalledOnceWith();
     expect(mockScript.disconnect).toHaveBeenCalledOnceWith();
-    expect(ytsCommon.sleep).not.toHaveBeenCalledWith(1500);
+    expect(ytsCommon.sleep).not.toHaveBeenCalledWith(200);
   });
 });

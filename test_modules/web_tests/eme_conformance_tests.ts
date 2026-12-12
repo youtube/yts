@@ -291,7 +291,7 @@ describe('EME Conformance Tests', () => {
   });
 
   describe('EME Basic', () => {
-    // TODO(sgunbay): Migrate to using parse_user_agent.ts in the future.
+    // TODO: Migrate to using parse_user_agent.ts in the future.
     function getCobaltVersion(): number {
       const userAgent = navigator.userAgent;
       const cobaltRegex = /Cobalt\/(\d+)/;
@@ -872,11 +872,13 @@ describe('EME Conformance Tests', () => {
 
   });
 
+  // Keep '(Optional)' in the suite name to preserve the submitted YTS test
+  // case name; 3.9.1.1 is mandatory.
   describe('Widevine IAMF (Optional)', () => {
     function createWidevineIamfTest(
         id: string,
         audioStream: StreamDef,
-        mandatory = false,
+        mandatory = true,
         additionalName = '',
     ) {
       const testName = `WidevineIamf${additionalName}`;
@@ -884,7 +886,6 @@ describe('EME Conformance Tests', () => {
       yts.test({id});
       it(testName, runDualEmePlaybackTest((done, options) => {
         const videoStream = H264['VideoNormal'];
-        mandatory = mandatory && isStreamTypeSupported(audioStream);
         checkMandatory(mandatory);
         activeStream = setupMse(
             video, videoStream, audioStream, undefined, undefined, undefined,
@@ -910,6 +911,6 @@ describe('EME Conformance Tests', () => {
     }
 
     createWidevineIamfTest(
-        '3.9.1.1', Iamf['IamfEncrypted'], false, 'Encrypted');
+        '3.9.1.1', Iamf['IamfEncrypted'], true, 'Encrypted');
   });
 });

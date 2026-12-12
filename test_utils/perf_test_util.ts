@@ -19,6 +19,10 @@ import 'yts';
 
 import {VideoPerformanceMetrics} from 'google3/third_party/javascript/yts/test_utils/mse/video_performance';
 
+// Maximum allowed deviation from the requested >1x playback rate, kept just
+// below the 0.25x step between adjacent variable-speed test rates.
+const PLAYBACK_RATE_MARGIN = 0.249;
+
 /**
  * Helper class to update status and do assertion for the performance tests.
  */
@@ -146,11 +150,18 @@ export class PerfTestUtil {
     console.log('Start rate tracking at currentTime=', this.startVideoTimeSec);
   }
 
+  /**
+   * Verifies that measured playback rate is within tolerance of `expectedRate`.
+   */
   assertPlaybackRate(expectedRate: number) {
-    if (this.startWallTimeMs === undefined || this.startVideoTimeSec === undefined) {
+    if (
+      this.startWallTimeMs === undefined ||
+      this.startVideoTimeSec === undefined
+    ) {
       fail('Playback rate tracking was not started.');
       return;
     }
+
     const endWallTimeMs = performance.now();
     const endVideoTimeSec = this.getCurrentTime();
     console.log('Stop rate tracking at currentTime=', endVideoTimeSec);
@@ -165,19 +176,16 @@ export class PerfTestUtil {
 
     const rawMeasuredRate = elapsedVideoTimeSec / elapsedWallTimeSec;
     const measuredRate = Math.round(rawMeasuredRate * 1000) / 1000;
+    const formattedRate = measuredRate.toFixed(3);
+    console.log(`Measured playback rate: ${formattedRate}x`);
 
-    console.log(`Measured playback rate: ${measuredRate.toFixed(3)}x`);
-
-    /*
-    const margin = 0.249;
-    const errorValue = Math.abs(measuredRate - expectedRate);
-    if (errorValue > margin) {
+    const deviationMillis = Math.round(
+      Math.abs(measuredRate - expectedRate) * 1000,
+    );
+    if (deviationMillis > Math.round(PLAYBACK_RATE_MARGIN * 1000)) {
       fail(
-          `Measured playback rate (${measuredRate.toFixed(3)}x) is more than ${
-              margin}x away from the requested rate (${
-              expectedRate}x). Frame drop results are invalid.`,
+        `Measured playback rate (${formattedRate}x) is more than ${PLAYBACK_RATE_MARGIN}x away from the requested rate (${expectedRate}x).`,
       );
     }
-    */
   }
 }

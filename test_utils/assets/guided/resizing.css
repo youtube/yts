@@ -3,6 +3,7 @@ html {
   padding: 0 !important;
   height: 100% !important;
   background-color: #fff !important;
+  font-size: 16px !important;
 }
 
 #fps-result {
@@ -58,28 +59,28 @@ html {
 
 @-o-keyframes shrink {
   from {
-    -o-transform: scale(1)
+    -o-transform: translate(0px, 0px) scale(1);
   }
   to {
-    -o-transform: scale(0.2375) translate(1650.5px, 1650.5px);
+    -o-transform: translate(392px, 392px) scale(0.2375);
   }
 }
 
 @-webkit-keyframes shrink {
   from {
-    -wekbit-transform: scale(1);
+    -webkit-transform: translate(0px, 0px) scale(1);
   }
   to {
-    -wekbit-transform: scale(0.2375) translate(1650.5px, 1650.5px);
+    -webkit-transform: translate(392px, 392px) scale(0.2375);
   }
 }
 
 @keyframes shrink {
   from {
-    transform: scale(1);
+    transform: translate(0px, 0px) scale(1);
   }
   to {
-    transform: scale(0.2375) translate(1650.5px, 1650.5px);
+    transform: translate(392px, 392px) scale(0.2375);
   }
 }
 
@@ -91,28 +92,28 @@ html {
 
 @-o-keyframes grow {
   from {
-    -o-transform: scale(0.2375) translate(1650.5px, 1650.5px);
+    -o-transform: translate(392px, 392px) scale(0.2375);
   }
   to {
-    -o-transform: scale(1)
+    -o-transform: translate(0px, 0px) scale(1);
   }
 }
 
 @-webkit-keyframes grow {
   from {
-    -wekbit-transform: scale(0.2375) translate(1650.5px, 1650.5px);
+    -webkit-transform: translate(392px, 392px) scale(0.2375);
   }
   to {
-    -wekbit-transform: scale(1);
+    -webkit-transform: translate(0px, 0px) scale(1);
   }
 }
 
 @keyframes grow {
   from {
-    transform: scale(0.2375) translate(1650.5px, 1650.5px);
+    transform: translate(392px, 392px) scale(0.2375);
   }
   to {
-    transform: scale(1);
+    transform: translate(0px, 0px) scale(1);
   }
 }
 

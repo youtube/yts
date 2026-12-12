@@ -109,7 +109,8 @@ describe('config', () => {
       "preferredNetworkInterface": "terrence",
       "retryAttempts": 2,
       "devConfig": {
-        "defaultAgentUrl": "http://localhost:8080/agent.html"
+        "defaultAgentUrl": "http://localhost:8080/agent.html",
+        "useGrpcForRemoteClient": true
       }
     }`;
 
@@ -120,6 +121,7 @@ describe('config', () => {
     expect(config.devConfig?.defaultAgentUrl).toBe(
       'http://localhost:8080/agent.html',
     );
+    expect(config.devConfig?.useGrpcForRemoteClient).toBe(true);
   });
 
   it('respects overrides', () => {
@@ -143,6 +145,7 @@ describe('config', () => {
     expect(config.httpTimeout).toBe(20_000);
     expect(config.retryAttempts).toBe(3);
     expect(config.discoverByIpTimeout).toBe(30_000);
+    expect(config.devConfig?.useGrpcForRemoteClient).toBe(false);
   });
 
   it('caches the config in memory', () => {

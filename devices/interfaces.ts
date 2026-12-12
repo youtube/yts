@@ -153,6 +153,13 @@ export interface AgentLaunchTarget {
    * Used to determine loopback network aliases (like 10.0.2.2).
    */
   isEmulator: () => boolean;
+
+  /**
+   * Runs device-specific recovery operations to restore the connection to the
+   * device (e.g., re-establishing transport tunnels or port forwarding) after
+   * an unexpected disconnect, without relaunching the application.
+   */
+  restoreConnection?(): Promise<void>;
 }
 
 /**
@@ -246,6 +253,12 @@ export interface Device extends AgentLaunchTarget, DeviceProperties {
   /** Returns devtools port. */
   getDevToolsPort(): number;
 
+  /**
+   * Returns whether the device accepts voice input via `sendVoice()`. Tests
+   * that need voice should gate on this rather than on `deviceType`.
+   */
+  supportsVoice(): boolean;
+
   /** Sends voice command. */
   sendVoice(command: string, voiceSystem?: string): Promise<void>;
 
@@ -257,6 +270,18 @@ export interface Device extends AgentLaunchTarget, DeviceProperties {
 
   /** Clicks coordinates. */
   clickCoordinates(x: number, y: number): Promise<void>;
+
+  /** Types text into the currently focused input field. */
+  typeText(text: string): Promise<void>;
+
+  /** Swipes from (x1, y1) to (x2, y2) in absolute screen pixels. */
+  swipe(
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    durationMs?: number,
+  ): Promise<void>;
 
   /** Reads from local storage. */
   readLocalStorage(key: string): Promise<string>;
@@ -410,27 +435,6 @@ export interface AgentLauncher<TFromServer = unknown, TFromAgent = unknown> {
 }
 
 /**
- * Takes an interface and returns a type where all methods return promises. E.g.
- * `method(): string` becomes `method(): Promise<string>`.
- * `method(): Promise<string>` remains `method(): Promise<string>`.
- * `method(): ArrayBuffer` becomes `method(): Promise<Buffer>`.
- */
-export type ScriptProxy<T> = {
-  [K in keyof T]: T[K] extends(...args: infer A) => infer R ?
-  R extends ArrayBuffer|Promise<ArrayBuffer>?
-      (...args: A) => Promise<Buffer>  // if script returns an ArrayBuffer,
-                                       // proxy returns a Promise<Buffer>
-      :
-      R extends Promise<unknown>?
-      (...args: A) => R  // if script returns a promise, proxy returns it as is
-      :
-      (...args: A) => Promise<R>  // otherwise, proxy returns a promise of the
-                                  // script's return type
-  :
-  T[K];
-};
-
-/**
  * Represents a proxy for a script running remotely on a device.
  */
 export interface Script {
@@ -442,5 +446,4 @@ export interface Script {
   disconnect(): void;
   whenDisconnected(timeoutMs: number, silentlyTimeout?: boolean): Promise<void>;
   whenConnected(timeoutMs: number): Promise<boolean>;
-  proxy<T>(): ScriptProxy<T>;
 }

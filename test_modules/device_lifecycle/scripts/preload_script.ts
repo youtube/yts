@@ -47,6 +47,7 @@ function recordPerformanceEntry() {
   try {
     console.log('record "lifecycle" performance entries');
     window.onblur = () => {
+      window.onblur = null;
       console.log('window.onblur');
       const performanceEntry = performance.getEntriesByType(
         'lifecycle',
@@ -73,6 +74,7 @@ function getAppPreload() {
 yts.script('getAppPreload', getAppPreload);
 
 function clearPerformanceEntry() {
+  window.onblur = null;
   localStorage.removeItem(APP_START_KEY);
   localStorage.removeItem(APP_PRELOAD_KEY);
 }

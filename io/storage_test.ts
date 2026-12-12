@@ -63,5 +63,13 @@ describe('Storage', () => {
         'yts_server',
       );
     });
+
+    it('resolves Linux data dir path with $HOME', () => {
+      const storage = new TEST_ONLY.Storage();
+      expect(storage.getLinuxDataDirPath('credentials.json'))
+          .toBe(
+              '$HOME/.local/share/yts_server/credentials.json',
+          );
+    });
   });
 });

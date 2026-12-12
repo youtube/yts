@@ -324,6 +324,13 @@ message Brightness {
   int32 max = 2;
 }
 
+// Supported range for the `contrast` system setting. DAB 2.1 does not fix a
+// range; the device advertises its own and the value is validated against it.
+message Contrast {
+  int32 min = 1;
+  int32 max = 2;
+}
+
 message ListSupportedSystemSettingsResponse {
   // HTTP status error
   int32 status = 1;
@@ -350,7 +357,17 @@ message ListSupportedSystemSettingsResponse {
   bool high_contrast_text = 20;
   bool identifier_for_advertising = 21;
   Brightness brightness = 22;
-  string timezone = 23;
+  // Field 23 was `string timezone`, which was both mis-cased (DAB 2.1 spells
+  // the key `timeZone`) and mis-typed (the capability is advertised as a
+  // boolean). It had no readers, but the number is burned to keep the wire
+  // format unambiguous.
+  reserved 23;
+  bool time_zone = 24;
+  Contrast contrast = 25;
+  // Whether `screenSaverTimeout` can be written. Distinct from
+  // `screen_saver_min_timeout` (field 18), which reports the smallest value
+  // the device will accept rather than whether the key is writable at all.
+  bool screen_saver_timeout = 26;
 }
 
 message GetCurrentSystemSettingsResponse {
@@ -379,6 +396,8 @@ message GetCurrentSystemSettingsResponse {
   bool high_contrast_text = 20;
   string identifier_for_advertising = 21;
   int32 brightness = 22;
+  string time_zone = 23;
+  int32 contrast = 24;
 }
 
 message SetSystemSettingsResponse {
@@ -429,6 +448,8 @@ message SystemSettings {
   bool high_contrast_text = 18;
   int32 brightness = 19;
   string identifier_for_advertising = 20;
+  string time_zone = 21;
+  int32 contrast = 22;
 }
 
 message ListSupportedKeysResponse {

@@ -254,6 +254,35 @@ describe('memory_utils', () => {
       expect(sample.gpuUsedMb).toBe(55);
       expect(sample.domNodes).toBe(1450);
     });
+
+    it('normalizes optional isBuffering telemetry and preserves extra overrides', () => {
+      const bufferingTrue = extractMemorySampleFromStats({
+        isBuffering: true,
+      });
+      const bufferingFalse = extractMemorySampleFromStats({
+        isBuffering: false,
+      });
+      const bufferingNull = extractMemorySampleFromStats({
+        isBuffering: null,
+      });
+      const bufferingOmitted = extractMemorySampleFromStats({});
+      const bufferingInvalid = extractMemorySampleFromStats({
+        isBuffering: 'true',
+      });
+      const overridden = extractMemorySampleFromStats(
+        {isBuffering: true},
+        {isBuffering: false, hadPriorFetchFailure: true},
+      );
+
+      expect(bufferingTrue.isBuffering).toBeTrue();
+      expect(bufferingFalse.isBuffering).toBeFalse();
+      expect(bufferingNull.isBuffering).toBeNull();
+      expect('isBuffering' in bufferingOmitted).toBeFalse();
+      expect('isBuffering' in bufferingInvalid).toBeFalse();
+      expect('hadPriorFetchFailure' in bufferingTrue).toBeFalse();
+      expect(overridden.isBuffering).toBeFalse();
+      expect(overridden.hadPriorFetchFailure).toBeTrue();
+    });
   });
 
   describe('computeMemorySummary', () => {

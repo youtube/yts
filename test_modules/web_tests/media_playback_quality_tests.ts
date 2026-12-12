@@ -140,6 +140,8 @@ function createFrameDropValidationTest(videoStreams: StreamDef[]) {
           isSwitching = true;
           clearTimeout(playTimeoutId);
           video.removeEventListener('timeupdate', onTimeUpdate);
+          activeStream?.stop();
+          activeStream = undefined;
           video.src = '';
           video.load();
           const next = streamGenerator.next();
@@ -149,12 +151,15 @@ function createFrameDropValidationTest(videoStreams: StreamDef[]) {
           }
           const {audioStream, videoStream} = next.value;
 
-          // Stop the previous stream before starting a new one.
-          activeStream?.stop();
-          activeStream = setupMse(
+          const currentStream = setupMse(
               video, videoStream, audioStream, DEFAULT_BUFFER_STOP_TIME,
               undefined, undefined, options);
-          activeStream.catch(onError);
+          activeStream = currentStream;
+          currentStream.catch((error: unknown) => {
+            if (activeStream === currentStream) {
+              onError(error);
+            }
+          });
 
           console.log('video.src set');
           video.playbackRate = playbackRate;
@@ -164,9 +169,15 @@ function createFrameDropValidationTest(videoStreams: StreamDef[]) {
           if (promise) {
             promise
                 .then(() => {
-                  isSwitching = false;
+                  if (activeStream === currentStream) {
+                    isSwitching = false;
+                  }
                 })
-                .catch(onError);
+                .catch((error: unknown) => {
+                  if (activeStream === currentStream) {
+                    onError(error);
+                  }
+                });
           } else {
             isSwitching = false;
             playbackUtil.listenForErrors(video, 'video', false, onError);
@@ -174,7 +185,7 @@ function createFrameDropValidationTest(videoStreams: StreamDef[]) {
           console.log('video.play()');
 
           playTimeoutId = setTimeout(() => {
-            if (video.paused) {
+            if (activeStream === currentStream && video.paused) {
               console.log('Video did not play after 5 seconds.');
               isSwitching = false;
               playNextSrc(2.0);

@@ -86,6 +86,12 @@ export interface MemoryStats {
   userAgent: string;
   systemMemoryInfo: SystemMemoryPayload;
   domNodeCount?: number;
+  /**
+   * Whether the active Living Room player is currently in `BUFFERING` state,
+   * or `null` when no active player is loaded or started (`state < 0`).
+   * Omitted by baseline `about:blank` scripts and older app builds.
+   */
+  isBuffering?: boolean | null;
 }
 
 /** Result returned by `runStressLoopOnDUT()`. */
@@ -135,8 +141,14 @@ export interface MemorySample {
   mediaMaxCapacityMb?: number | null;
   gpuUsedMb?: number | null;
   domNodes?: number | null;
+  isBuffering?: boolean | null;
+  /** True when one or more `getAllMemoryStats` polls failed immediately before this sample. */
+  hadPriorFetchFailure?: boolean;
   rawStats?: MemoryStats | Record<string, unknown> | null;
 }
+
+/** Overall Watch playback buffering health classification for monitored CUJs. */
+export type PlaybackStatus = 'OK' | 'STALLED_BUFFERING' | 'UNAVAILABLE';
 
 /** Aggregated summary statistics across a sequence of `MemorySample` entries. */
 export interface MemorySummary {
@@ -153,6 +165,10 @@ export interface MemorySummary {
   deltaFromBaselineMb?: number | null;
   ceilingPeakRssMb?: number | null;
   maxAllowedPeakRssMb?: number | null;
+  playbackStatus?: PlaybackStatus;
+  playbackStateSampleCount?: number;
+  playbackBufferingRatio?: number | null;
+  maxConsecutiveBufferingSec?: number | null;
 }
 
 /** Formats a timestamped log line from a message and optional arguments. */
@@ -359,6 +375,13 @@ export function extractMemorySampleFromStats(
     baseRss !== null && swapMb !== null
       ? Number((baseRss + swapMb).toFixed(2))
       : baseRss;
+  const rawIsBuffering = record['isBuffering'];
+  const isBuffering =
+    typeof rawIsBuffering === 'boolean'
+      ? rawIsBuffering
+      : rawIsBuffering === null
+        ? null
+        : undefined;
 
   return {
     timestamp: Date.now(),
@@ -381,6 +404,7 @@ export function extractMemorySampleFromStats(
     gpuUsedMb: sys.usedGpuMb ?? null,
     domNodes:
       typeof record['domNodeCount'] === 'number' ? record['domNodeCount'] : 0,
+    ...(isBuffering !== undefined ? {isBuffering} : {}),
     ...extra,
   };
 }

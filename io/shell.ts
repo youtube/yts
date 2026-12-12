@@ -19,7 +19,7 @@
  * @fileoverview Wrapper around child_process for shell and ADB execution.
  */
 
-import {execFileSync, execSync} from 'child_process';
+import {execFileSync} from 'child_process';
 
 /** Options for executing shell commands. */
 export interface ShellOptions {
@@ -39,7 +39,7 @@ const DEFAULT_TIMEOUT_MS = 10_000;
 const DEFAULT_MAX_BUFFER_BYTES = 200 * 1024 * 1024;
 
 /**
- * A class defining a shell, meant as a wrapper around child_process/execSync.
+ * A class defining a shell, meant as a wrapper around child_process/execFileSync.
  */
 class Shell {
   adbPath: string | undefined;
@@ -85,49 +85,51 @@ class Shell {
     adbArgs: string[],
     options?: ShellOptionsOrTimeout,
   ): Buffer {
-    const {maxBuffer, timeout, silent} = parseOptions(options);
     const adbPath = this.adbPath ?? 'adb';
-    console.debug(`${adbPath} ${adbArgs.join(' ')}`);
-    try {
-      const result = execFileSync(adbPath, adbArgs, {
-        maxBuffer,
-        timeout,
-        ...(silent ? {stdio: ['pipe', 'pipe', 'ignore']} : {}),
-      });
-      console.debug(`Result size: ${result.length}`);
-      return result;
-    } catch (e: unknown) {
-      if (!silent) {
-        console.error(e);
-      }
-      throw e;
-    }
+    return this.runExecFileSyncBin(adbPath, adbArgs, options);
   }
 
   /**
-   * Runs a shell command and returns the result as a string.
-   * @param command The command to run.
+   * Runs an executable directly without a shell and returns the result as a
+   * string.
+   * @param file The executable file or name to run.
+   * @param args The arguments to pass to the executable.
    * @param options Optional timeout in milliseconds or ShellOptions.
    * @return The result of the command.
    */
-  execSync(command: string, options?: ShellOptionsOrTimeout): string {
-    return this.execSyncBin(command, options).toString();
+  execFileSync(
+    file: string,
+    args: readonly string[],
+    options?: ShellOptionsOrTimeout,
+  ): string {
+    return this.execFileSyncBin(file, args, options).toString();
   }
 
   /**
-   * Runs a shell command and returns the result as a buffer.
-   * @param command The command to run.
+   * Runs an executable directly without a shell and returns the result as a
+   * buffer.
+   * @param file The executable file or name to run.
+   * @param args The arguments to pass to the executable.
    * @param options Optional timeout in milliseconds or ShellOptions.
    * @return The result of the command.
    */
-  execSyncBin(
-    command: string,
+  execFileSyncBin(
+    file: string,
+    args: readonly string[],
+    options?: ShellOptionsOrTimeout,
+  ): Buffer {
+    return this.runExecFileSyncBin(file, args, options);
+  }
+
+  private runExecFileSyncBin(
+    file: string,
+    args: readonly string[],
     options?: ShellOptionsOrTimeout,
   ): Buffer {
     const {maxBuffer, timeout, silent} = parseOptions(options);
-    console.debug(command);
+    console.debug(`${file} ${args.join(' ')}`);
     try {
-      const result = execSync(command, {
+      const result = execFileSync(file, args, {
         maxBuffer,
         timeout,
         ...(silent ? {stdio: ['pipe', 'pipe', 'ignore']} : {}),

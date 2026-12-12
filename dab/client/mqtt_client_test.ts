@@ -21,8 +21,7 @@
 
 import 'jasmine';
 
-import * as asyncMqtt from 'async-mqtt'; // from //third_party/javascript/node_modules/async_mqtt:typings
-import {AsyncMqttClient, Packet} from 'async-mqtt'; // from //third_party/javascript/node_modules/async_mqtt:typings
+import {MqttClient as RawMqttClient, Packet} from 'mqtt'; // from //third_party/javascript/node_modules/mqtt:typings
 import {ListenerFn} from 'eventemitter2'; // from //third_party/javascript/node_modules/eventemitter2:typings
 import {Subscriber} from '../lib/interfaces';
 import * as testHelpers from '../lib/test_helpers';
@@ -35,18 +34,18 @@ import {
 
 describe('MqttClient', () => {
   let client: MqttClient;
-  let asyncMqttClient: jasmine.SpyObj<AsyncMqttClient>;
+  let rawMqttClient: jasmine.SpyObj<RawMqttClient>;
 
   beforeEach(() => {
-    asyncMqttClient = jasmine.createSpyObj('asyncMqttClient', [
+    rawMqttClient = jasmine.createSpyObj('rawMqttClient', [
       'on',
-      'publish',
-      'subscribe',
-      'unsubscribe',
-      'end',
+      'publishAsync',
+      'subscribeAsync',
+      'unsubscribeAsync',
+      'endAsync',
     ]);
 
-    client = new MqttClient(asyncMqttClient);
+    client = new MqttClient(rawMqttClient);
     spyOn(client, 'subscribe').and.callThrough();
   });
 
@@ -97,10 +96,10 @@ describe('MqttClient', () => {
     await client.publish(topic, msg);
 
     const expectedOptions = {qos: 2, retain: false};
-    expect(asyncMqttClient.publish).toHaveBeenCalledWith(
+    expect(rawMqttClient.publishAsync).toHaveBeenCalledWith(
       topic,
       JSON.stringify(msg),
-      // We have to do some wonky casting here because 'publish' has multiple
+      // We have to do some wonky casting here because 'publishAsync' has multiple
       // overloads and compiler thinks we are using a different overload than
       // the one actually called.
       expectedOptions as unknown as jasmine.Expected<never>,
@@ -114,10 +113,10 @@ describe('MqttClient', () => {
     await client.publishRetained(topic, msg);
 
     const expectedOptions = {qos: 2, retain: true};
-    expect(asyncMqttClient.publish).toHaveBeenCalledWith(
+    expect(rawMqttClient.publishAsync).toHaveBeenCalledWith(
       topic,
       JSON.stringify(msg),
-      // We have to do some wonky casting here because 'publish' has multiple
+      // We have to do some wonky casting here because 'publishAsync' has multiple
       // overloads and compiler thinks we are using a different overload than
       // the one actually called.
       expectedOptions as unknown as jasmine.Expected<never>,
@@ -131,10 +130,10 @@ describe('MqttClient', () => {
 
     const expectedMessage = {};
     const expectedOptions = {qos: 2, retain: true};
-    expect(asyncMqttClient.publish).toHaveBeenCalledWith(
+    expect(rawMqttClient.publishAsync).toHaveBeenCalledWith(
       topic,
       JSON.stringify(expectedMessage),
-      // We have to do some wonky casting here because 'publish' has multiple
+      // We have to do some wonky casting here because 'publishAsync' has multiple
       // overloads and compiler thinks we are using a different overload than
       // the one actually called.
       expectedOptions as unknown as jasmine.Expected<never>,
@@ -517,7 +516,7 @@ describe('MqttClient', () => {
     client.emitter.emit('topic1', {prop1: 'value1'}, {});
     client.emitter.emit('topic2', {prop2: 'value2'}, {});
 
-    expect(asyncMqttClient.end).toHaveBeenCalledTimes(1);
+    expect(rawMqttClient.endAsync).toHaveBeenCalledTimes(1);
     expect(calls).toHaveSize(0);
   });
 
@@ -554,16 +553,16 @@ describe('MqttClient', () => {
 
   it('passes parsed URL options object to connect in init', async () => {
     spyOn(dns, 'resolve').and.resolveTo('mqtt://127.0.0.1:1883');
-    asyncMqttClient.on.and.callFake(
+    rawMqttClient.on.and.callFake(
       ((event: string, listener: () => void) => {
         if (event === 'connect') {
           listener();
         }
-        return asyncMqttClient;
-      }) as unknown as typeof asyncMqttClient.on,
+        return rawMqttClient;
+      }) as unknown as typeof rawMqttClient.on,
     );
-    const connectSpy = spyOn(asyncMqtt, 'connect').and.returnValue(
-      asyncMqttClient,
+    const connectSpy = spyOn(MqttClient, 'connect').and.returnValue(
+      rawMqttClient,
     );
 
     const initializedClient = await MqttClient.init('127.0.0.1:1883');

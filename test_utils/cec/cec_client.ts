@@ -313,7 +313,7 @@ export class CecClient {
     // Just checking to see if "code" exists on the error object
     // tslint:disable-next-line:no-any
     if ((error as any).code === 'ENOENT') {
-      //TODO (dneu): write the documentation for how to install cec-utils
+      //TODO : write the documentation for how to install cec-utils
       message = `
 Cannot run ${constants.CEC_CLIENT_BINARY}. Check that it is properly installed, and see
 yts documentation for more information on how to install ${constants.CEC_CLIENT_BINARY}

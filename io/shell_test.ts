@@ -63,9 +63,9 @@ describe('Shell', () => {
     });
   });
 
-  it('runs shell command with custom timeout', () => {
-    shell.execSync('echo hello', 2500);
-    expect(execSyncSpy).toHaveBeenCalledWith('echo hello', {
+  it('runs execFileSync with custom timeout', () => {
+    shell.execFileSync('echo', ['hello'], 2500);
+    expect(execFileSyncSpy).toHaveBeenCalledWith('echo', ['hello'], {
       maxBuffer: 200 * 1024 * 1024,
       timeout: 2500,
     });
@@ -73,16 +73,23 @@ describe('Shell', () => {
 
   it('suppresses stderr and console.error when silent is true', () => {
     const consoleErrorSpy = spyOn(console, 'error');
-    execSyncSpy.and.throwError(new Error('xcrun failed'));
+    execFileSyncSpy.and.throwError(new Error('xcrun failed'));
 
     expect(() =>
-      shell.execSync('xcrun --find devicectl', {timeout: 5000, silent: true}),
+      shell.execFileSync('xcrun', ['--find', 'devicectl'], {
+        timeout: 5000,
+        silent: true,
+      }),
     ).toThrowError('xcrun failed');
-    expect(execSyncSpy).toHaveBeenCalledWith('xcrun --find devicectl', {
-      maxBuffer: 200 * 1024 * 1024,
-      timeout: 5000,
-      stdio: ['pipe', 'pipe', 'ignore'],
-    });
+    expect(execFileSyncSpy).toHaveBeenCalledWith(
+      'xcrun',
+      ['--find', 'devicectl'],
+      {
+        maxBuffer: 200 * 1024 * 1024,
+        timeout: 5000,
+        stdio: ['pipe', 'pipe', 'ignore'],
+      },
+    );
     expect(consoleErrorSpy).not.toHaveBeenCalled();
   });
 
@@ -135,6 +142,26 @@ describe('Shell', () => {
       {
         maxBuffer: 200 * 1024 * 1024,
         timeout: 10_000,
+      },
+    );
+    expect(execSyncSpy).not.toHaveBeenCalled();
+  });
+
+  it('runs execFileSync directly without invoking a shell', () => {
+    const maliciousArg = 'com.example.app"; $(whoami)';
+    const output = shell.execFileSync(
+      'xcrun',
+      ['devicectl', 'launch', maliciousArg],
+      {timeout: 5000, silent: true},
+    );
+    expect(output).toBe('mock output');
+    expect(execFileSyncSpy).toHaveBeenCalledWith(
+      'xcrun',
+      ['devicectl', 'launch', maliciousArg],
+      {
+        maxBuffer: 200 * 1024 * 1024,
+        timeout: 5000,
+        stdio: ['pipe', 'pipe', 'ignore'],
       },
     );
     expect(execSyncSpy).not.toHaveBeenCalled();

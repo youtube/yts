@@ -15,7 +15,9 @@
  * limitations under the License.
  */
 
+export * from './error';
 export * from './global';
 export * from './parse_user_agent';
+export * from './redact';
 export * from './sleep';
 export * from './time';

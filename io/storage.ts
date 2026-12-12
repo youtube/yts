@@ -78,19 +78,29 @@ class Storage {
     return pathName;
   }
 
-  private getDataDir() {
-    let dir = process.env['APPDATA']; // Windows
+  getLinuxDataDirPath(pathName: string): string {
+    return path.posix.join(
+        this.getDataDir('linux', {HOME: '$HOME'}),
+        pathName,
+    );
+  }
+
+  private getDataDir(
+      platform: NodeJS.Platform = process.platform,
+      env: NodeJS.ProcessEnv = process.env,
+  ) {
+    let dir = env['APPDATA'];  // Windows
     if (!dir) {
-      const home = process.env['HOME'];
+      const home = env['HOME'];
       if (home && home !== '/') {
-        if (process.platform === 'darwin') {
+        if (platform === 'darwin') {
           dir = `${home}/Library/Preferences`; // Mac
         } else {
           // This is the path where the YTS credentials are deployed on YTLR lab servers.
           dir = `${home}/.local/share`; // Linux
         }
       } else {
-        const tmp = process.env['TEST_TMPDIR']; // some MH setups
+        const tmp = env['TEST_TMPDIR'];  // some MH setups
         if (tmp) {
           dir = tmp;
         } else {
@@ -98,7 +108,11 @@ class Storage {
         }
       }
     }
-    return path.join(dir, this.storageDir);
+    return (platform === 'linux' ? path.posix : path)
+        .join(
+            dir,
+            this.storageDir,
+        );
   }
 }
 

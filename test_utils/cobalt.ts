@@ -19,8 +19,10 @@
  * @fileoverview Cobalt helper utilities for YTS tests.
  */
 
-import type {H5vccScreen} from 'google3/third_party/javascript/yts/yts_common/h5vcc';
+import {ExitStrategy, type H5vccScreen} from 'google3/third_party/javascript/yts/yts_common/h5vcc';
 import {CobaltUserAgent} from 'google3/third_party/javascript/yts/yts_common/index';
+
+const CHROBALT_EXIT_CONCEAL_TIMEOUT_MS = 3000;
 
 let isChrobaltCache: boolean | undefined;
 let isAndroidTvCache: boolean | undefined;
@@ -126,6 +128,11 @@ export function isChrobalt() {
   }
 }
 
+/** Resets the cached {@link isChrobalt} value for unit tests. */
+export function resetIsChrobaltCacheForTesting() {
+  isChrobaltCache = undefined;
+}
+
 /**
  * Returns true if the device is running Cobalt 26.
  */
@@ -160,26 +167,49 @@ export function suspendCobalt(migratedToDeviceSuspend = false): boolean {
   }
 }
 
+/** Result returned by `exitCobalt(true)` for host-side teardown. */
+export interface ExitCobaltResult {
+  isChrobalt: boolean;
+  waitedForHide: boolean;
+}
+
 /**
  * Exit Cobalt
  *
- * Implemented differently for C25 and C26:
+ * Implemented differently for C25 and C26+:
  * 1. C25: Exits Cobalt via window.close().
- * 2. C26:
- *   a. If migratedToDeviceStop is true, does nothing. The caller is responsible for calling Device.stop().
+ * 2. C26+ (Chrobalt):
+ *   a. If migratedToDeviceStop is true, gracefully exits Chrobalt via
+ *      h5vcc.system.exit() (flushing persistent storage) and waits for the app
+ *      to hide when supported before the caller invokes Device.stop(), which
+ *      acts like a hard stop / AC power pull (SIGKILL).
  *   b. If migratedToDeviceStop is false, suspends Cobalt and prints an error message.
  *
- * @return Returns "isChrobalt" (true if it was Chrobalt, false otherwise).
+ * Two overloads keep existing `exitCobalt()` callers synchronous (`boolean`),
+ * while `exitCobalt(true)` always returns a `Promise<ExitCobaltResult>` for
+ * `launch_util.ts`.
  **/
-export function exitCobalt(migratedToDeviceStop = false): boolean {
+export function exitCobalt(migratedToDeviceStop?: false): boolean;
+export function exitCobalt(
+  migratedToDeviceStop: true,
+): Promise<ExitCobaltResult>;
+export function exitCobalt(
+  migratedToDeviceStop = false,
+): boolean | Promise<ExitCobaltResult> {
   if (isChrobalt()) {
     if (!migratedToDeviceStop) {
       exitChrobalt();
+      return true;
     }
-    return true;
+    return exitChrobaltAndWait().then((waitedForHide) => ({
+      isChrobalt: true,
+      waitedForHide,
+    }));
   } else {
     window.close();
-    return false;
+    return migratedToDeviceStop
+      ? Promise.resolve({isChrobalt: false, waitedForHide: false})
+      : false;
   }
 }
 
@@ -194,6 +224,67 @@ function exitChrobalt() {
       `This function uses h5vcc.system.exit() which does not actually exit Cobalt process, only suspends it. All calls to this function must be replaced with Device.stop() method calls.`,
   );
   window.h5vcc?.system?.exit?.();
+}
+
+/**
+ * Gracefully exits Chrobalt via h5vcc.system.exit() and waits for the hide
+ * transition (which fires on both MINIMIZE and CLOSE exit strategies after
+ * persistent cookie flushes complete). Returns true if the transition to
+ * `visibilityState === 'hidden'` was observed.
+ */
+function exitChrobaltAndWait(): Promise<boolean> {
+  const system = window.h5vcc?.system;
+  if (typeof system?.exit !== 'function') {
+    return Promise.resolve(false);
+  }
+  let willHide = false;
+  try {
+    willHide =
+      document.visibilityState !== 'hidden' &&
+      system.userOnExitStrategy !== ExitStrategy.USER_ON_EXIT_STRATEGY_NO_EXIT;
+  } catch (e: unknown) {
+    console.error('Failed to read h5vcc.system.userOnExitStrategy:', e);
+  }
+  if (!willHide) {
+    try {
+      system.exit();
+    } catch (e: unknown) {
+      console.error('Failed to call h5vcc.system.exit():', e);
+    }
+    return Promise.resolve(false);
+  }
+  return new Promise<boolean>((resolve) => {
+    let settled = false;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        finish(true);
+      }
+    };
+    const finish = (waitedForHide: boolean) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      resolve(waitedForHide);
+    };
+    const timer = setTimeout(
+      () => finish(document.visibilityState === 'hidden'),
+      CHROBALT_EXIT_CONCEAL_TIMEOUT_MS,
+    );
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    try {
+      system.exit!();
+    } catch (e: unknown) {
+      console.error('Failed to call h5vcc.system.exit():', e);
+      finish(false);
+      return;
+    }
+    if (document.visibilityState === 'hidden') {
+      finish(true);
+    }
+  });
 }
 
 /**

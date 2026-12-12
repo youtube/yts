@@ -86,20 +86,29 @@ export function streamVideoByChunksV2(
             const audioSb = audioInfo ?
                 mediaSource.addSourceBuffer(audioInfo.mimetype) :
                 undefined;
-            const audioPromise = audioSb ?
-                appendContentToBuffer(audioSb, audioInfo!.src) :
-                Promise.resolve();
-
 
             const videoSbs: SourceBuffer[] = [];
-            const videoPromises: Array<Promise<void>> = [];
-
             for (const videoInfo of videoInfos) {
               if (!videoInfo) continue;
               const mimetype =
                   getMimeTypeWithTunnelMode(videoInfo.mimetype, options);
-              const videoSb = mediaSource.addSourceBuffer(mimetype);
-              videoSbs.push(videoSb);
+              videoSbs.push(mediaSource.addSourceBuffer(mimetype));
+            }
+
+            if (isStopped) {
+              resolve();
+              return;
+            }
+
+            const audioPromise = audioSb && audioInfo ?
+                appendContentToBuffer(audioSb, audioInfo.src) :
+                Promise.resolve();
+
+            const videoPromises: Array<Promise<void>> = [];
+            for (let i = 0; i < videoInfos.length; i++) {
+              const videoInfo = videoInfos[i];
+              if (!videoInfo) continue;
+              const videoSb = videoSbs[i];
               const videoHandler = new HandlerClass(
                   videoElement,
                   videoInfo,
@@ -126,6 +135,10 @@ export function streamVideoByChunksV2(
             console.log(`All streaming promises for ${handlerType} resolved`);
             if (mediaSource.readyState === 'open') mediaSource.endOfStream();
           } catch (e) {
+            if (isStopped) {
+              resolve();
+              return;
+            }
             logError(e, `streamVideoByChunksV2 error (${handlerType})`);
             if (mediaSource.readyState === 'open') {
               mediaSource.endOfStream('network');

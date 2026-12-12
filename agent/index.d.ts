@@ -67,7 +67,9 @@ declare global {
        * initial screenshot is captured immediately and polling continues every
        * intervalMs until stopped, yts.analyzeScreenshots() runs, or the test
        * finishes. When <= 0, stops active polling without capturing an
-       * additional screenshot.
+       * additional screenshot. When < 0, also discards every screenshot
+       * buffered so far in the current test, so none are saved on failure
+       * (they are kept when the CLI runs with --retain-screenshots=always).
        */
       intervalMs?: number;
     }

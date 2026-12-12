@@ -15,6 +15,8 @@
  * limitations under the License.
  */
 
+import {isChrobalt} from 'google3/third_party/javascript/yts/test_utils/cobalt';
+
 interface ExtendedWindow extends Window {
   onScreenKeyboard: boolean;
   SpeechRecognition?: object;
@@ -100,6 +102,12 @@ describe('Functional Tests', () => {
 
     yts.test({id: 'BFAB8332-5B9B-45C7-80A0-2A54B33EA3A5'});
     it('MediaRecorder API', () => {
+      if (isChrobalt()) {
+        console.log(
+            'MediaRecorder API disabled on Cobalt 26+, marking test optional');
+        yts.markOptional();
+      }
+
       expect(extendedWindow.MediaRecorder)
           .withContext('MediaRecorder should be supported')
           .toBeDefined();
