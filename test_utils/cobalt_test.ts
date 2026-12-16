@@ -22,7 +22,7 @@
 import 'jasmine';
 
 import {ExitStrategy, type H5vcc, type H5vccScreen} from 'google3/third_party/javascript/yts/yts_common/h5vcc';
-import {exitCobalt, getScreenDiagonal, isAndroidTv, isCobalt26, resetIsChrobaltCacheForTesting} from './cobalt';
+import {exitCobalt, getFriendlyName, getScreenDiagonal, isAndroidTv, isCobalt26, resetIsChrobaltCacheForTesting} from './cobalt';
 
 describe('isAndroidTv', () => {
 
@@ -134,6 +134,39 @@ describe('getScreenDiagonal', () => {
     } as H5vcc;
     await expectAsync(getScreenDiagonal()).toBeRejectedWithError(
       'Screen diagonal API returned an invalid value: NaN',
+    );
+  });
+});
+
+describe('getFriendlyName', () => {
+  const originalH5vcc = window.h5vcc;
+
+  afterEach(() => {
+    window.h5vcc = originalH5vcc;
+  });
+
+  it('returns trimmed friendly name from h5vcc.system.getFriendlyName', async () => {
+    window.h5vcc = {
+      system: {
+        getFriendlyName: async () => '  Living Room TV  ',
+      },
+    } as H5vcc;
+    expect(await getFriendlyName()).toBe('Living Room TV');
+  });
+
+  it('returns empty string for whitespace-only friendly name', async () => {
+    window.h5vcc = {
+      system: {
+        getFriendlyName: async () => '   ',
+      },
+    } as H5vcc;
+    expect(await getFriendlyName()).toBe('');
+  });
+
+  it('throws descriptive error when API is unsupported', async () => {
+    window.h5vcc = undefined;
+    await expectAsync(getFriendlyName()).toBeRejectedWithError(
+      'Friendly name API is not supported',
     );
   });
 });

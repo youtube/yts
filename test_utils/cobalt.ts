@@ -334,7 +334,7 @@ export async function getFriendlyName(): Promise<string> {
       typeof h5vcc.system.getFriendlyName === 'function') {
     const friendlyName = await h5vcc.system.getFriendlyName();
     console.debug(`h5vcc.system.getFriendlyName() = ${friendlyName}`);
-    return friendlyName;
+    return friendlyName.trim();
   }
   throw new Error('Friendly name API is not supported');
 }

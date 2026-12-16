@@ -240,6 +240,15 @@ export interface Device extends AgentLaunchTarget, DeviceProperties {
    */
   rediscover(): Promise<void>;
 
+  /**
+   * Returns the user-facing friendly name of the device from the underlying OS
+   * or discovery protocol (such as DIAL `<friendlyName>` or Android
+   * `Settings.Global.DEVICE_NAME`), resolving and caching it on first access.
+   * Rejects if the device type does not support friendly name resolution or if
+   * resolution fails.
+   */
+  getFriendlyName(): Promise<string>;
+
   /** Runs a health check on the device. */
   healthCheck(args?: {rediscover?: boolean; timeoutMs?: number}):
       Promise<HealthCheckStatus>;

@@ -19,11 +19,13 @@ import 'yts';
 
 import {
   Device,
+  isDabDevice,
   Script,
 } from 'google3/third_party/javascript/yts/devices/interfaces';
 import {
   deviceUnderTest,
   getDefaultAgentUrl,
+  toDialDevice,
 } from 'google3/third_party/javascript/yts/test_context';
 import {exitCobalt} from 'google3/third_party/javascript/yts/test_utils/host/launch_util';
 import {sleep} from 'google3/third_party/javascript/yts/yts_common';
@@ -237,26 +239,32 @@ describe('OS Integration', () => {
     it(
       'Checks that friendly name is exposed and valid',
       async () => {
-        if (device.deviceType === 'dial') {
-          await device.rediscover();
-        }
-        await launchCobalt();
-        const friendlyName = (await script.invoke('getFriendlyName')) as
-          | string
-          | null;
-        console.log(`Cobalt Friendly Name: "${friendlyName}"`);
-        console.log(`Device Name: "${device.name}"`);
-        if (friendlyName === null || friendlyName === undefined) {
-          fail('Friendly name is not exposed by Cobalt');
+        let friendlyNameDevice = device;
+        try {
+          if (isDabDevice(device)) {
+            friendlyNameDevice = await toDialDevice(device);
+          }
+          await launchCobalt();
+          const friendlyName = await script.invoke('getFriendlyName');
+          console.log(`Cobalt Friendly Name: "${friendlyName}"`);
+          if (typeof friendlyName !== 'string') {
+            fail('Friendly name is not exposed by Cobalt');
+            return;
+          }
+          const deviceFriendlyName =
+            await friendlyNameDevice.getFriendlyName();
+          console.log(`Device Friendly Name: "${deviceFriendlyName}"`);
+
+          expect(friendlyName.length).toBeGreaterThan(0);
+          expect(deviceFriendlyName.toLowerCase()).toContain(
+            friendlyName.toLowerCase(),
+          );
+        } finally {
+          if (friendlyNameDevice.deviceType !== device.deviceType) {
+            await friendlyNameDevice.destroy();
+          }
           await exitCobalt();
-          return;
         }
-
-        expect(friendlyName.length).toBeGreaterThan(0);
-
-        expect(device.name).toBeDefined();
-        expect(device.name.toLowerCase()).toContain(friendlyName.toLowerCase());
-        await exitCobalt();
       },
       minutes(2),
     );
